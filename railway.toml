@@ -1,0 +1,31 @@
+# ai-interview-coach/railway.toml
+# Railway deployment config — alternative to Render.
+# Push this repo to Railway and it will auto-detect these settings.
+# Docs: https://docs.railway.app/reference/config-as-code
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "backend/Dockerfile"
+buildCommand   = ""
+
+[deploy]
+startCommand  = "uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2"
+healthcheckPath     = "/health"
+healthcheckTimeout  = 30
+restartPolicyType   = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+
+# Railway injects $PORT automatically — our CMD already honours it.
+# Set these as Railway Variables in the dashboard:
+#
+#   DATABASE_URL          — Railway Postgres plugin injects this automatically
+#   SECRET_KEY            — generate with: openssl rand -hex 32
+#   OPENAI_API_KEY        — from platform.openai.com
+#   REDIS_URL             — Railway Redis plugin injects this automatically
+#   CELERY_BROKER_URL     — same as REDIS_URL
+#   CELERY_RESULT_BACKEND — same as REDIS_URL
+#   SMTP_USER / SMTP_PASSWORD — your email credentials
+#   FRONTEND_URL          — your Vercel deployment URL
+#   ENVIRONMENT           = production
+#   DEBUG                 = false
+#   AUTO_SEED             = true

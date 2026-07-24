@@ -1,0 +1,93 @@
+# ai-interview-coach/.github/workflows/integration.yml
+#
+# Integration test — spins up the full docker-compose stack and runs
+# smoke tests against the live API.
+# Runs only on push/PR to main.
+
+name: Integration Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  integration:
+    name: Docker Compose Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create backend .env for CI
+        run: |
+          cat > backend/.env << 'EOF'
+          DATABASE_URL=postgresql://postgres:password@db:5432/ai_interview_coach
+          SECRET_KEY=ci-integration-secret-key-long-enough-32chars
+          DEBUG=true
+          ENVIRONMENT=test
+          AUTO_SEED=true
+          OPENAI_API_KEY=
+          REDIS_URL=redis://redis:6379/0
+          CELERY_BROKER_URL=redis://redis:6379/1
+          CELERY_RESULT_BACKEND=redis://redis:6379/2
+          EOF
+
+      - name: Build and start services (API + DB + Redis only)
+        run: |
+          docker compose up -d db redis backend --build
+        env:
+          SECRET_KEY: ci-integration-secret-key-long-enough-32chars
+
+      - name: Wait for API to be healthy
+        run: |
+          echo "Waiting for API…"
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8000/health || echo "000")
+            echo "Attempt $i: HTTP $STATUS"
+            [ "$STATUS" = "200" ] && echo "API is up!" && break
+            [ "$i" = "30" ] && echo "API never became healthy" && docker compose logs backend && exit 1
+            sleep 5
+          done
+
+      - name: Run smoke tests
+        run: |
+          # Health check
+          curl -sf http://localhost:8000/health | grep '"status":"ok"'
+          echo "✅ Health OK"
+
+          # Register user
+          REGISTER=$(curl -sf -X POST http://localhost:8000/api/v1/auth/register \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ci@test.com","username":"ciuser","full_name":"CI User","password":"CiPass123"}')
+          echo "✅ Register: $REGISTER" | head -c 120
+
+          # Login
+          TOKENS=$(curl -sf -X POST http://localhost:8000/api/v1/auth/login \
+            -H "Content-Type: application/json" \
+            -d '{"email":"ci@test.com","password":"CiPass123"}')
+          ACCESS=$(echo "$TOKENS" | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+          echo "✅ Login: got access token"
+
+          # Authenticated endpoint
+          curl -sf http://localhost:8000/api/v1/auth/me \
+            -H "Authorization: Bearer $ACCESS" | grep '"email":"ci@test.com"'
+          echo "✅ /me OK"
+
+          # Question bank seeded?
+          QS=$(curl -sf "http://localhost:8000/api/v1/interviews/questions?limit=1" \
+            -H "Authorization: Bearer $ACCESS")
+          echo "✅ Questions: $QS" | head -c 80
+
+          echo ""
+          echo "🎉 All smoke tests passed!"
+
+      - name: Print container logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

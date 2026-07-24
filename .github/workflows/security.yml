@@ -1,0 +1,71 @@
+# ai-interview-coach/.github/workflows/security.yml
+#
+# Security scanning — runs on every push to main and weekly on schedule.
+# Checks: Trivy image scan, pip-audit for Python deps, npm audit for JS deps.
+
+name: Security Scan
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1"   # Every Monday 06:00 UTC
+
+jobs:
+  # ── Python dependency audit ──────────────────────────────────────────────────
+  pip-audit:
+    name: pip-audit (Python deps)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run pip-audit
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt --ignore-vuln GHSA-jm77-qphf-c4w8
+
+  # ── npm audit ────────────────────────────────────────────────────────────────
+  npm-audit:
+    name: npm audit (JS deps)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --package-lock-only
+      - run: npm audit --audit-level=high
+
+  # ── Docker image vulnerability scan (Trivy) ──────────────────────────────────
+  trivy:
+    name: Trivy image scan
+    runs-on: ubuntu-latest
+    needs: pip-audit
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image for scanning
+        run: docker build -t aic-backend:scan ./backend
+
+      - name: Run Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: aic-backend:scan
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH

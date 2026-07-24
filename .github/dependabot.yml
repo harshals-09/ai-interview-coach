@@ -1,0 +1,80 @@
+# ai-interview-coach/.github/dependabot.yml
+# Dependabot auto-creates PRs when new dependency versions are available.
+# Keeps the project secure without manual monitoring.
+
+version: 2
+
+updates:
+  # ── Python (pip) ─────────────────────────────────────────────────────────────
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "python"
+    groups:
+      fastapi-stack:
+        patterns:
+          - "fastapi*"
+          - "uvicorn*"
+          - "pydantic*"
+          - "sqlalchemy*"
+          - "alembic*"
+      ai-stack:
+        patterns:
+          - "openai*"
+          - "google-generativeai*"
+          - "langchain*"
+      security:
+        patterns:
+          - "python-jose*"
+          - "passlib*"
+          - "cryptography*"
+
+  # ── JavaScript / npm ──────────────────────────────────────────────────────────
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "javascript"
+    groups:
+      react-stack:
+        patterns:
+          - "react*"
+          - "@types/react*"
+          - "react-router*"
+          - "react-hook-form*"
+      tanstack:
+        patterns:
+          - "@tanstack/*"
+      ui-libs:
+        patterns:
+          - "@radix-ui/*"
+          - "framer-motion*"
+          - "lucide-react*"
+          - "tailwindcss*"
+      build-tools:
+        patterns:
+          - "vite*"
+          - "@vitejs/*"
+          - "typescript*"
+          - "eslint*"
+
+  # ── GitHub Actions ────────────────────────────────────────────────────────────
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    labels:
+      - "dependencies"
+      - "github-actions"
